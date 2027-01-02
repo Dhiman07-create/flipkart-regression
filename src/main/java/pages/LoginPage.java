@@ -10,52 +10,38 @@ import static com.codeborne.selenide.Selenide.$x;
 
 public class LoginPage {
 
-    private final SelenideElement emailOrMobileInput =
-            $x("//input[@type='text' and contains(@class,'c3Bd2c')]");
+    private final SelenideElement phoneInput =
+            $x("//input[@type='tel']");
 
-    private final SelenideElement requestOtpButton =
-            $x("//button[contains(text(),'Request OTP')]");
+    private final SelenideElement continueButton =
+            $x("//button[contains(text(),'Continue')]");
 
-    private final SelenideElement otpHeaderText =
-            $x("//div[contains(text(),'Please enter the OTP sent to')]");
+    private final SelenideElement otpScreenIndicator =
+            $x("//*[contains(translate(text(),'OTP','otp'),'otp')]");
 
-    private final SelenideElement loginPopupTitle =
-            $x("//span[text()='Login']");
-
-    private final SelenideElement verifyButton =
-            $x("//button[contains(text(),'Verify')]");
-
-    private final SelenideElement unregisteredMessage =
-            $x("//div[contains(text(),'You are not registered with us. Please sign up.')]");
-
-    @Step("Verify Login popup is displayed")
+    @Step("Verify Login screen is displayed")
     public void verifyLoginPopupVisible() {
-        loginPopupTitle.shouldBe(visible);
+        phoneInput.shouldBe(visible, Duration.ofSeconds(15));
     }
 
-    @Step("Enter email or mobile number: {value}")
-    public void enterEmailOrMobile(String value) {
-        emailOrMobileInput.shouldBe(visible).setValue(value);
+    @Step("Enter mobile number: {value}")
+    public void enterPhoneNumber(String value) {
+        phoneInput.shouldBe(visible, Duration.ofSeconds(15)).setValue(value);
     }
 
-    @Step("Click Request OTP button")
-    public void clickRequestOtp() {
-        requestOtpButton.shouldBe(enabled).click();
+    @Step("Click Continue button")
+    public void clickContinue() {
+        continueButton.shouldBe(visible, enabled).click();
     }
 
     @Step("Verify OTP screen is displayed")
     public void verifyOtpScreenDisplayed() {
-        otpHeaderText.shouldBe(visible);
+        otpScreenIndicator.shouldBe(visible, Duration.ofSeconds(15));
     }
 
-    @Step("Verify verify button is displayed")
-    public void verifyVerifyButtonVisible() {
-        verifyButton.shouldBe(visible);
+    @Step("Verify Continue is disabled for an invalid mobile number")
+    public void verifyContinueDisabledForInvalidNumber() {
+        continueButton.shouldBe(visible, Duration.ofSeconds(10));
+        continueButton.shouldBe(disabled);
     }
-
-    @Step("Verify unregistered message is displayed")
-    public void verifyUnregisteredMessageVisible() {
-        unregisteredMessage.shouldBe(visible, Duration.ofSeconds(10));
-    }
-
 }

@@ -1,12 +1,27 @@
 package utils;
 
+import com.codeborne.selenide.SelenideElement;
 import com.codeborne.selenide.WebDriverRunner;
 import org.openqa.selenium.Dimension;
+import org.openqa.selenium.JavascriptExecutor;
 
 import static com.codeborne.selenide.Selenide.switchTo;
 import static com.codeborne.selenide.Selenide.webdriver;
 
 public class WebBrowserUtils {
+
+    /**
+     * Flipkart's header keeps a sticky overlay on top of some elements (e.g. the Login link),
+     * which makes a plain click throw ElementClickIntercepted. Fall back to a JS click in that case.
+     */
+    public static void robustClick(SelenideElement element) {
+        try {
+            element.scrollIntoView(true).click();
+        } catch (Throwable e) {
+            ((JavascriptExecutor) WebDriverRunner.getWebDriver())
+                    .executeScript("arguments[0].click();", element);
+        }
+    }
 
     public static void switchToLastTab() {
         switchToLastTabDoNotResize();

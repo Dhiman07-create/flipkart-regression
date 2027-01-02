@@ -72,6 +72,8 @@ jobs:
         id: run-tests
         run: mvn clean test -Dsurefire.suiteXmlFiles=testng.xml -Dselenide.headless=true
         continue-on-error: true
+        env:
+          FLIPKART_TEST_PHONE: ${{ secrets.FLIPKART_TEST_PHONE }}
 
       - name: Re-run failed tests
         if: ${{ steps.run-tests.outcome == 'failure' && inputs.RERUN_FAILED_TESTS == 'true' }}
@@ -84,6 +86,8 @@ jobs:
           sed -E -i 's/thread-count="[0-9]+"/thread-count="${{ inputs.RERUN_FAILED_TESTS_THREADS }}"/g; s/name="Failed suite \[(.*?)\]"/name="\1"/g; s/\(failed\)//g' target/surefire-reports/testng-failed.xml
           mvn verify -q -Dsurefire.suiteXmlFiles=target/surefire-reports/testng-failed.xml -Denv=${{ inputs.ENV }} -Dselenide.headless=true -s settings.xml
         continue-on-error: true
+        env:
+          FLIPKART_TEST_PHONE: ${{ secrets.FLIPKART_TEST_PHONE }}
 
       - name: Set Allure env properties
         continue-on-error: true

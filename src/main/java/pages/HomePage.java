@@ -1,11 +1,12 @@
 package pages;
 
+import com.codeborne.selenide.ElementsCollection;
 import com.codeborne.selenide.SelenideElement;
 import io.qameta.allure.Step;
+import utils.WebBrowserUtils;
 
 import java.time.Duration;
 
-import static com.codeborne.selenide.Condition.clickable;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.*;
 
@@ -13,171 +14,119 @@ public class HomePage {
     private final SelenideElement login =
             $x("//span[text()='Login']");
 
-    private final SelenideElement loginPopupCloseButton =
-            $x("//span[text()='✕']");
-
-    private final SelenideElement homePage =
-            $x("//a[@title='Flipkart']");
-
-    private final SelenideElement searchBar =
-            $x("//input[@name='q']");
-
-    private final SelenideElement flipkartMinutes =
-            $x("//span[text()='Minutes']");
-
-    private final SelenideElement mobilesAndTablets =
-            $x("//span[text()='Mobiles & Tablets']");
-
-    private final SelenideElement fashion =
-            $x("//span[text()='Fashion']");
-
-    private final SelenideElement electronics =
-            $x("//span[text()='Electronics']");
-
-    private final SelenideElement tvsAndAppliances =
-            $x("//span[text()='TVs & Appliances']");
-
-    private final SelenideElement homeAndFurniture =
-            $x("//span[text()='Home & Furniture']");
-
-    private final SelenideElement flightBookings =
-            $x("//span[text()='Flight Bookings']");
-
-    private final SelenideElement beautyFood =
-            $x("//span[text()='Beauty, Food..']");
-
-    private final SelenideElement grocery =
-            $x("//span[text()='Grocery']");
-
-    private final SelenideElement flipkartMinutesHeading =
-            $x("//h1[text()='Flipkart Minutes']");
-
-    private final SelenideElement mobilesAndTabletsHeading =
-            $x("//h1[text()='Mobile Phones']");
-
-    private final SelenideElement electronicsAll =
-            $x("//a[text()='All']");
-
-    private final SelenideElement electronicsHeading =
-            $x("//h1[text()='Audio & Video']");
-
-    @Step()
-    public SearchResultsPage search(String query) {
-        searchBar.setValue(query).pressEnter();
-        return page(SearchResultsPage.class);
-    }
+    // The header renders more than one input[name='q'] (a real editable one plus a
+    // read-only decoy used at some breakpoints) and which one is actually visible isn't
+    // always the first in document order, so pick whichever of them is currently displayed.
+    private final ElementsCollection searchInputs =
+            $$x("//input[@name='q']");
 
     @Step("Click on login")
     public void clickOnLogin(){
-        login.shouldBe(visible, Duration.ofSeconds(30)).click();
+        login.shouldBe(visible, Duration.ofSeconds(30));
+        WebBrowserUtils.robustClick(login);
     }
 
-    @Step("Click on login")
-    public void clickOnLoginHomePage(){
-        homePage.shouldBe(visible, Duration.ofSeconds(30)).click();
+    // The set of categories Flipkart shows in the top nav isn't fixed - it can vary by session/
+    // personalization - so checks below tolerate some of these being absent rather than requiring all.
+    public static final String[] KNOWN_NAV_CATEGORIES = {
+            "Fashion", "Mobiles", "Electronics", "Beauty", "Home",
+            "Appliances", "Furniture", "Books", "Sports & fitness",
+            "Toys, baby care", "Food and healthcare", "Auto accessories", "For You"
+    };
+
+    private SelenideElement navCategory(String category) {
+        // The category label sits in a nested <div> inside the <a>, not as the anchor's own
+        // direct text, so match on the anchor's full rendered text instead of text()=.
+        return $x("//a[normalize-space(.)='" + category + "']");
     }
 
-    @Step("Click on login popup close button")
-    public void closeLoginPopup(){
-        loginPopupCloseButton.shouldBe(visible, Duration.ofSeconds(30)).click();
+    private SelenideElement visibleSearchBar() {
+        long deadline = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < deadline) {
+            for (SelenideElement input : searchInputs) {
+                if (input.isDisplayed()) {
+                    return input;
+                }
+            }
+            sleep(300);
+        }
+        throw new AssertionError("No visible search input (name='q') found on the page");
     }
 
-    @Step("Verify Flipkart minutes on HomePage")
-    public void verifyFlipkartMinutesVisible(){
-        flipkartMinutes.shouldBe(visible, Duration.ofSeconds(30));
-        flipkartMinutes.shouldBe(clickable);
+    @Step("Wait for top navigation to render")
+    public void waitForNavReady() {
+        visibleSearchBar();
     }
 
-    @Step("Verify Flipkart minutes Landing")
-    public void verifyFlipkartMinutesLanding(){
-        flipkartMinutes.shouldBe(visible, Duration.ofSeconds(30)).click();
-        flipkartMinutesHeading.shouldBe(visible, Duration.ofSeconds(10));
+    @Step("Click nav category: {category}")
+    public void clickNavCategory(String category) {
+        SelenideElement el = navCategory(category).shouldBe(visible, Duration.ofSeconds(15));
+        WebBrowserUtils.robustClick(el);
     }
 
-    @Step("Verify Mobiles & Tablets on HomePage")
-    public void verifyMobilesAndTabletsVisible(){
-        mobilesAndTablets.shouldBe(visible, Duration.ofSeconds(30));
-        mobilesAndTablets.shouldBe(clickable);
+    @Step("Click nav category and confirm navigation, retrying the click once: {category}")
+    public void clickNavCategoryAndVerifyNavigation(String category) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            clickNavCategory(category);
+            if (hasNavigatedAwayFromHome(8000)) {
+                return;
+            }
+        }
+        throw new AssertionError("Clicking the category '" + category + "' did not navigate away from the homepage");
     }
 
-    @Step("Hover on Mobiles & Tablets")
-    public void hoverOnMobilesAndTablets(){
-        mobilesAndTablets.shouldBe(visible, Duration.ofSeconds(30));
-        mobilesAndTablets.hover();
+    private boolean hasNavigatedAwayFromHome(long timeoutMillis) {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        do {
+            String currentUrl = com.codeborne.selenide.WebDriverRunner.getWebDriver().getCurrentUrl();
+            if (!currentUrl.equals("https://www.flipkart.com") && !currentUrl.equals("https://www.flipkart.com/")) {
+                return true;
+            }
+            sleep(500);
+        } while (System.currentTimeMillis() < deadline);
+        return false;
     }
 
-    @Step("Verify Mobiles & Tablets Landing")
-    public void verifyMobilesAndTabletsLanding(){
-        mobilesAndTablets.shouldBe(visible, Duration.ofSeconds(30)).click();
-        mobilesAndTabletsHeading.shouldBe(visible, Duration.ofSeconds(10));
+    @Step("Check whether nav category is currently visible: {category}")
+    public boolean isNavCategoryVisible(String category) {
+        waitForNavReady();
+        SelenideElement el = navCategory(category);
+        return el.exists() && el.isDisplayed();
     }
 
-    @Step("Verify Fashion on HomePage")
-    public void verifyFashionVisible(){
-        fashion.shouldBe(visible, Duration.ofSeconds(30));
-        fashion.shouldBe(clickable);
+    @Step("Find the first currently-visible known nav category")
+    public String findAvailableNavCategory() {
+        waitForNavReady();
+        for (String category : KNOWN_NAV_CATEGORIES) {
+            SelenideElement el = navCategory(category);
+            if (el.exists() && el.isDisplayed()) {
+                return category;
+            }
+        }
+        throw new IllegalStateException("None of the known top-nav categories were found on the homepage");
     }
 
-    @Step("Verify Electronics on HomePage")
-    public void verifyElectronicsVisible(){
-        electronics.shouldBe(visible, Duration.ofSeconds(30));
-        electronics.shouldBe(clickable);
+    @Step()
+    public SearchResultsPage search(String query) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            visibleSearchBar().setValue(query).pressEnter();
+            if (waitForSearchNavigation()) {
+                break;
+            }
+        }
+        return page(SearchResultsPage.class);
     }
 
-    @Step("Hover on Electronics")
-    public void hoverOnElectronics(){
-        electronics.shouldBe(visible, Duration.ofSeconds(30));
-        electronics.hover();
+    private boolean waitForSearchNavigation() {
+        long deadline = System.currentTimeMillis() + 6000;
+        while (System.currentTimeMillis() < deadline) {
+            String currentUrl = com.codeborne.selenide.WebDriverRunner.getWebDriver().getCurrentUrl();
+            if (currentUrl.contains("/search")) {
+                return true;
+            }
+            sleep(300);
+        }
+        return false;
     }
 
-    @Step("Verify Electronics Landing")
-    public void verifyElectronicsLanding(){
-        electronicsAll.shouldBe(visible, Duration.ofSeconds(30)).click();
-        electronicsHeading.shouldBe(visible, Duration.ofSeconds(10));
-    }
-
-    @Step("Verify TVs & Appliances on HomePage")
-    public void verifyTvsAndAppliancesVisible(){
-        tvsAndAppliances.shouldBe(visible, Duration.ofSeconds(30));
-        tvsAndAppliances.shouldBe(clickable);
-    }
-
-    @Step("Verify Home & Furniture on HomePage")
-    public void verifyHomeAndFurnitureVisible(){
-        homeAndFurniture.shouldBe(visible, Duration.ofSeconds(30));
-        homeAndFurniture.shouldBe(clickable);
-    }
-
-    @Step("Verify Flight Bookings on HomePage")
-    public void verifyFlightBookingsVisible(){
-        flightBookings.shouldBe(visible, Duration.ofSeconds(30));
-        flightBookings.shouldBe(clickable);
-    }
-
-    @Step("Verify Beauty, Food.. on HomePage")
-    public void verifyBeautyFoodVisible(){
-        beautyFood.shouldBe(visible, Duration.ofSeconds(30));
-        beautyFood.shouldBe(clickable);
-    }
-
-    @Step("Verify Grocery on HomePage")
-    public void verifyGroceryVisible(){
-        grocery.shouldBe(visible, Duration.ofSeconds(30));
-        grocery.shouldBe(clickable);
-    }
-
-    @Step("Open first product from search results")
-    public ProductDetailsPage openFirstProduct() {
-        $x("(//div[@data-id])[1]").shouldBe(visible).click();
-        return new ProductDetailsPage();
-    }
-
-    public void clickRandomPoint() {
-        executeJavaScript(
-                "var x = 500;" +
-                        "var y = 500;" +
-                        "document.elementFromPoint(x, y)?.click();"
-        );
-        System.out.println("Clicked Outside");
-    }
 }

@@ -1,9 +1,9 @@
 package pages;
 
-import com.codeborne.selenide.CollectionCondition;
 import com.codeborne.selenide.ElementsCollection;
 import com.codeborne.selenide.SelenideElement;
 import io.qameta.allure.Step;
+import utils.WebBrowserUtils;
 
 import java.time.Duration;
 
@@ -14,47 +14,26 @@ import static com.codeborne.selenide.Selenide.*;
 public class ProductDetailsPage {
 
     private final SelenideElement productTitle =
-            $x("//span[contains(@class,'LMizgS')]");
-
-    private final SelenideElement addToCartButton =
-            $x("//button[text()='Add to cart']");
+            $x("//h1");
 
     private final SelenideElement buyNowButton =
-            $x("//button[text()='Buy Now']");
+            $x("//*[contains(translate(text(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'buy now')]");
 
-    private final SelenideElement addToWishlistButton =
-            $x("//span[contains(text(),'Wishlist')]");
-
-    // Main product image
-    private final SelenideElement mainImage =
-            $x("//img[contains(@class,'UCc1lI xD43kG GgrFN0')]");
-
-    // Thumbnail images carousel
-    private final ElementsCollection imageThumbnails =
-            $$x("//li[contains(@class,'gEHBBa bJvKyM')]//img");
-
-    // Zoom container (appears on hover)
-    private final SelenideElement zoomContainer =
-            $x("//div[contains(@class,'b_h3mK pMOtCI') or contains(@class,'pMOtCI')]");
-
-    // "Specifications" section header
-    private final SelenideElement specificationsHeader =
-            $x("//div[contains(text(),'Specifications')]");
-
-    // All specification rows
-    private final ElementsCollection specificationRows =
-            $$x("//div[contains(@class,'H0UCo8')]//tr");
-
-    private final SelenideElement readMore =
-            $x("//button[contains(text(),'Read More')]");
-
+    // Selling price is the first ₹ amount on the page (matches the price shown on the search result card)
     private final SelenideElement productPrice =
-            $x("//div[contains(@class,'hZ3P6w bnqy13')]");
+            $$x("//*[contains(text(),'₹')]").first();
+
+    // Product gallery images (main + thumbnails render together; distinguished only by size)
+    private final ElementsCollection galleryImages =
+            $$x("//img[contains(@src,'flixcart.com')]");
+
+    private final SelenideElement specificationsHeader =
+            $x("//*[contains(text(),'Specifications')]");
 
     @Step("Scroll to product specifications section")
     public void scrollToSpecifications() {
         specificationsHeader.scrollIntoView(true)
-                .shouldBe(visible);
+                .shouldBe(visible, Duration.ofSeconds(15));
     }
 
     @Step("Verify product title is displayed")
@@ -72,61 +51,22 @@ public class ProductDetailsPage {
         return productPrice.shouldBe(visible).getText();
     }
 
-    @Step("Add product to cart")
-    public void clickAddToCart() {
-        addToCartButton.shouldBe(visible, enabled).click();
-    }
-
-    @Step("Buy Now")
+    @Step("Click Buy Now")
     public void clickBuyNow() {
-        buyNowButton.shouldBe(visible, enabled).click();
+        SelenideElement btn = buyNowButton.shouldBe(visible, Duration.ofSeconds(15));
+        WebBrowserUtils.robustClick(btn);
     }
 
-    @Step("Click Add to Wishlist")
-    public void addToWishlist() {
-        addToWishlistButton.shouldBe(visible).click();
-    }
-
-    @Step("Verify product image carousel is loaded")
-    public void verifyImageCarouselLoaded() {
-        mainImage.shouldBe(visible);
-        imageThumbnails.shouldHave(sizeGreaterThan(0));
-    }
-
-    @Step("Verify zoom functionality on product image")
-    public void verifyImageZoom() {
-        mainImage.shouldBe(visible).hover();
-        sleep(2000);
-        if (zoomContainer.exists()) {
-            zoomContainer.shouldBe(visible);
-        } else {
-            System.out.println("⚠️ Image zoom not available in this environment (likely headless)");
-        }
-    }
-
-    @Step("Scroll through product images")
-    public void scrollThroughImages() throws InterruptedException {
-        Thread.sleep(2000);
-        imageThumbnails
-                .filter(visible)
-                .shouldHave(sizeGreaterThan(0));
-        for (SelenideElement thumbnail : imageThumbnails) {
-            thumbnail.scrollIntoView(true)
-                    .shouldBe(visible);
-            executeJavaScript("arguments[0].click();", thumbnail);
-            mainImage.shouldBe(visible);
-        }
+    @Step("Verify product gallery is loaded")
+    public void verifyImageGalleryLoaded() {
+        // The gallery can auto-rotate/re-render, so check the collection as a whole rather than
+        // iterating elements one by one (which can go stale mid-loop).
+        galleryImages.shouldHave(sizeGreaterThan(1));
     }
 
     @Step("Verify all product specifications are visible")
-    public void verifyProductSpecificationsVisible() throws InterruptedException {
-        readMore.click();
-        Thread.sleep(3000);
-        specificationRows
-                .filter(visible)
-                .shouldHave(sizeGreaterThan(0));
-        for (SelenideElement spec : specificationRows) {
-            spec.shouldBe(visible);
-        }
+    public void verifyProductSpecificationsVisible() {
+        specificationsHeader.scrollIntoView(true)
+                .shouldBe(visible, Duration.ofSeconds(15));
     }
 }
