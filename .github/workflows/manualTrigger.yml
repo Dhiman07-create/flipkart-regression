@@ -18,6 +18,7 @@ jobs:
   FlipkartTest:
     uses: ./.github/workflows/basePipeline.yml
     with:
+      ENV: MANUAL
       THREADS: ${{ inputs.THREADS }}
       ALLURE_REPORT_NAME: Flipkart Regression
       ALLURE_REPORT_DEPLOY_FOLDER: Flipkart_Regression_Tests
