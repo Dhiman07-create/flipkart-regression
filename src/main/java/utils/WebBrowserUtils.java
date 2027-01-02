@@ -18,8 +18,14 @@ public class WebBrowserUtils {
         try {
             element.scrollIntoView(true).click();
         } catch (Throwable e) {
-            ((JavascriptExecutor) WebDriverRunner.getWebDriver())
-                    .executeScript("arguments[0].click();", element);
+            // element.click() via JS only fires a single synthetic 'click' event; some Flipkart
+            // handlers (e.g. Buy Now) listen for mousedown/mouseup too, so dispatch the full sequence.
+            ((JavascriptExecutor) WebDriverRunner.getWebDriver()).executeScript(
+                    "var el = arguments[0];" +
+                    "['mouseover','mousedown','mouseup','click'].forEach(function(type) {" +
+                    "  el.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, view: window}));" +
+                    "});",
+                    element);
         }
     }
 

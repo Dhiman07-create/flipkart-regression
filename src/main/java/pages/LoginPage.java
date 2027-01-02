@@ -16,8 +16,10 @@ public class LoginPage {
     private final SelenideElement continueButton =
             $x("//button[contains(text(),'Continue')]");
 
+    // Flipkart's copy says "enter the verification code", never the literal word "OTP";
+    // the autocomplete="one-time-code" input is the reliable structural signal either way.
     private final SelenideElement otpScreenIndicator =
-            $x("//*[contains(translate(text(),'OTP','otp'),'otp')]");
+            $x("//*[contains(text(),'verification code')] | //input[@autocomplete='one-time-code']");
 
     @Step("Verify Login screen is displayed")
     public void verifyLoginPopupVisible() {
